@@ -65,6 +65,7 @@ def load_all_notes() -> Dict[str, str]:
 
 
 def chunk_text(text: str, chunk_size: int = 1200, overlap: int = 200) -> List[str]:
+    """Split text into overlapping chunks for context retrieval."""
     if not text:
         return []
     chunks = []
@@ -79,6 +80,7 @@ def chunk_text(text: str, chunk_size: int = 1200, overlap: int = 200) -> List[st
 
 
 def build_context(notes: Dict[str, str], max_chars: int = 8000) -> str:
+    """Build a single context string from loaded notes, respecting a max length."""
     pieces = []
     total = 0
     for name, text in notes.items():
@@ -91,6 +93,7 @@ def build_context(notes: Dict[str, str], max_chars: int = 8000) -> str:
 
 
 def load_tasks() -> List[Dict]:
+    """Load tasks from the local JSON store."""
     ensure_dirs()
     try:
         return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
@@ -99,11 +102,13 @@ def load_tasks() -> List[Dict]:
 
 
 def save_tasks(tasks: List[Dict]) -> None:
+    """Persist tasks to the local JSON store."""
     ensure_dirs()
     TASKS_FILE.write_text(json.dumps(tasks, indent=2), encoding="utf-8")
 
 
 def get_api_client():
+    """Return the configured LLM client and provider name."""
     openai_key = os.getenv("OPENAI_API_KEY")
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
     if openai_key:
