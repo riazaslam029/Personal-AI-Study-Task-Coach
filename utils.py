@@ -131,6 +131,7 @@ GROUNDED_SYSTEM_PROMPT = (
 
 
 def query_llm(user_message: str, context: str, provider: str = "openai", model: str | None = None) -> str:
+    """Send a grounded query to the configured LLM provider."""
     client, detected = get_api_client()
     if provider == "openai":
         model = model or "gpt-4o-mini"
