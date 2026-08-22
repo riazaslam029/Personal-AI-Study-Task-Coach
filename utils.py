@@ -57,3 +57,91 @@ def load_all_notes() -> Dict[str, str]:
             except Exception as e:
                 docs[p.name] = f"[ERROR loading {p.name}: {e}]"
     return docs
+
+
+def chunk_text(text: str, chunk_size: int = 1200, overlap: int = 200) -> List[str]:
+    if not text:
+        return []
+    chunks = []
+    start = 0
+    length = len(text)
+    while start < length:
+        end = start + chunk_size
+        chunk = text[start:end]
+        chunks.append(chunk)
+        start = end - overlap
+    return chunks
+
+
+def build_context(notes: Dict[str, str], max_chars: int = 8000) -> str:
+    pieces = []
+    total = 0
+    for name, text in notes.items():
+        header = f"\n--- SOURCE: {name} ---\n"
+        if total + len(header) + len(text) > max_chars:
+            break
+        pieces.append(header + text)
+        total += len(header) + len(text)
+    return "\n".join(pieces)
+
+
+def load_tasks() -> List[Dict]:
+    ensure_dirs()
+    try:
+        return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def save_tasks(tasks: List[Dict]) -> None:
+    ensure_dirs()
+    TASKS_FILE.write_text(json.dumps(tasks, indent=2), encoding="utf-8")
+
+
+def get_api_client():
+    openai_key = os.getenv("OPENAI_API_KEY")
+    anthropic_key = os.getenv("ANTHROPIC_API_KEY")
+    if openai_key:
+        from openai import OpenAI
+        return OpenAI(api_key=openai_key), "openai"
+    if anthropic_key:
+        import anthropic
+        return anthropic.Anthropic(api_key=anthropic_key), "anthropic"
+    raise RuntimeError("Missing OPENAI_API_KEY or ANTHROPIC_API_KEY in environment.")
+
+
+GROUNDED_SYSTEM_PROMPT = (
+    "You are a strict study and task coach. "
+    "Answer ONLY using the provided uploaded notes and documents. "
+    "If the answer is not present in the provided context, explicitly state: "
+    "'I cannot verify this from your notes.' Do not hallucinate or use outside knowledge. "
+    "When asked to plan or break down work, use only the context available. "
+    "Keep responses concise and structured."
+)
+
+
+def query_llm(user_message: str, context: str, provider: str = "openai", model: str | None = None) -> str:
+    client, detected = get_api_client()
+    if provider == "openai":
+        model = model or "gpt-4o-mini"
+        response = client.chat.completions.create(
+            model=model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": GROUNDED_SYSTEM_PROMPT},
+                {"role": "user", "content": f"Context:\n{context}\n\nQuestion:\n{user_message}"},
+            ],
+        )
+        return response.choices[0].message.content or ""
+    else:
+        model = model or "claude-3-5-haiku-20241022"
+        response = client.messages.create(
+            model=model,
+            max_tokens=1024,
+            temperature=0.2,
+            system=GROUNDED_SYSTEM_PROMPT,
+            messages=[
+                {"role": "user", "content": f"Context:\n{context}\n\nQuestion:\n{user_message}"}
+            ],
+        )
+        return response.content[0].text if response.content else ""
