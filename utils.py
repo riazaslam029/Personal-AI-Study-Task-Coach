@@ -14,6 +14,7 @@ TASKS_FILE = TASKS_DIR / "tasks.json"
 
 
 def ensure_dirs() -> None:
+    """Create notes and tasks directories if they do not exist."""
     NOTES_DIR.mkdir(parents=True, exist_ok=True)
     TASKS_DIR.mkdir(parents=True, exist_ok=True)
     if not TASKS_FILE.exists():
@@ -21,6 +22,7 @@ def ensure_dirs() -> None:
 
 
 def save_uploaded_files(uploaded_files) -> List[str]:
+    """Persist uploaded files into the notes directory."""
     ensure_dirs()
     saved = []
     for f in uploaded_files:
@@ -32,6 +34,7 @@ def save_uploaded_files(uploaded_files) -> List[str]:
 
 
 def load_text_from_pdf(path: Path) -> str:
+    """Extract text from a PDF file."""
     reader = PdfReader(str(path))
     parts = []
     for page in reader.pages:
@@ -42,12 +45,14 @@ def load_text_from_pdf(path: Path) -> str:
 
 
 def load_text_from_file(path: Path) -> str:
+    """Load text from a file, handling PDFs and plain text."""
     if path.suffix.lower() == ".pdf":
         return load_text_from_pdf(path)
     return path.read_text(encoding="utf-8", errors="ignore")
 
 
 def load_all_notes() -> Dict[str, str]:
+    """Load all supported notes from the notes directory."""
     ensure_dirs()
     docs = {}
     for p in NOTES_DIR.iterdir():
